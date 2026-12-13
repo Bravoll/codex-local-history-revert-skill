@@ -1,4 +1,4 @@
-"""Phase two: read, preview, then remove one managed case; no output files."""
+"""Phase two: archive, preview and purge owned SQLite and/or JSONL recovery cases."""
 import argparse, hashlib, json, locale, os, pathlib, re, socket, stat, sys, uuid
 import importlib.util
 _script = pathlib.Path(__file__).resolve().with_name("revert_guard.py")
@@ -223,8 +223,9 @@ def main():
     sub = a.add_subparsers(dest="step", required=True)
     for name in ("init-case","readback","preview","purge"):
         sp=sub.add_parser(name)
-        sp.add_argument("--work",required=True)
+        sp.add_argument("--work",required=name == "init-case", help="Managed SQLite case directory.")
         if name != "init-case":
+            sp.add_argument("--source-work", help="Owned JSONL stage directory; can be used with or without --work.")
             sp.add_argument("--observation",required=True,choices=["client-and-db-confirmed","operator-verified-rollback","not-applied"])
         if name == "purge":
             sp.add_argument("--confirm",required=True)
@@ -234,6 +235,15 @@ def main():
     x=a.parse_args()
     if x.step=="init-case":
         emit("case_ready","已初始化专用事故目录。","Managed case created.",**init_case(x.work))
+        return
+    if not (x.work or x.source_work):
+        a.error("Supply --work (SQLite), --source-work (JSONL), or both.")
+    if x.source_work:
+        module_path = P(__file__).resolve().with_name("source_closeout.py")
+        spec = importlib.util.spec_from_file_location("source_closeout", module_path)
+        combined = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(combined)
+        combined.run(sys.modules[__name__], x)
         return
     p=case_path(x.work)
     if x.step=="readback":

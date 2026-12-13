@@ -2,7 +2,9 @@
 
 [English](README.en.md)
 
-一套面向 **Windows 本地 Codex 会话**的两阶段恢复与收尾工具。适用于你明确知道哪个会话、哪一轮要撤回，但界面显示与本地日志不一致的情况。
+**首次使用？** 从 [GitHub 下载、解压、安装、调用与交接](codex-local-history-revert/references/quickstart.md) 开始。
+
+面向 **Windows 本地 Codex 会话**。从用户指定要撤回的消息出发，核实 JSONL 回退边界；若客户端仍显示旧内容，再判断是否需要修复 SQLite 投影。
 
 ## 为什么做这个：Dot 意外接手，污染了我的本地开发会话
 
@@ -22,29 +24,31 @@ Codex 的一轮操作即使失败，也可能已进入会话历史。对于分�
 | 已核验的 JSONL 前缀与 SQLite 的最后一轮投影不一致 | 按手册做快照和演练；通过所有保护条件后才允许应用。 |
 | 还有更新的有效轮次，轮次或日志路径不清楚，或者客户端仍在写 | 停止；不要猜测，也不要删除中间的一轮。 |
 
-本项目目前只适配 Codex，不是 Codex 官方工具，也不是通用 SQLite 修复器。**不处理源代码、Git、云端会话、账户记忆或物理擦除；脚本不会截短源 JSONL、自动发送消息或回退项目文件。**
+本项目目前只适配 Codex，不是 Codex 官方工具，也不是通用 SQLite 修复器。**不处理源代码、Git、云端会话、账户记忆或物理擦除；只在获批并通过离线校验时写入目标 JSONL，不会发送消息或回退项目文件。**
 
 ## 安装与最小自测
 
 **依赖：** Windows、Python 3.11+（仅标准库），Windows PowerShell 5.1+ 或 PowerShell 7。无需 pip 或管理员权限。实际写入适配针对已观察到的 Windows 分页历史结构，未知版本或结构会停止；合成用例通过不代表任意真实会话都适用。
 
 1. 下载或克隆仓库。找到内部的 `codex-local-history-revert/` 目录，该目录的第一层须包含 `SKILL.md`、`references/` 和 `scripts/`。
-2. 把**这一整个目录**复制到实际 Codex Home 的 `skills` 中。先确认环境变量 `CODEX_HOME`；未设置时通常是 `$HOME\.codex`。最终应为 `<Codex Home>\skills\codex-local-history-revert\SKILL.md`。不要覆盖已有同名目录，除非你决定替换当前安装。
+2. 按上方指南核验实际发现路径。通常把整个内层目录复制到用户级 `$HOME\.agents\skills` 或运维项目的 `.agents\skills`；不要覆盖已有同名安装。
 3. 重开 Codex，输入 `$codex-local-history-revert`。可先要求它只诊断并准备计划，不授权写入。
 4. 从技能目录运行合成自测，不读你的真实历史：
 
 ```powershell
 python -I -B .\scripts\selftest.py
 python -I -B .\scripts\selftest_lifecycle.py
+python -I -B .\scripts\selftest_rollout_tail.py
 ```
 
 中英文手册随包提供，交互向导按系统界面语言选择提示。机器可读字段和确认词不随语言变化。
 
-## 两阶段使用流程
+## 从定位到结案
 
-1. **定位并演练。** 核实主机、会话 ID、目标轮与保留轮、历史数据库和对应 JSONL。在独立的运维目录初始化新案例，再用 `revert_guard.py inspect / snapshot / plan` 生成检查点与只在副本运行的演练。读取[判断方法](codex-local-history-revert/references/methodology.md)和[命令与参数手册](codex-local-history-revert/references/tools.md)。
-2. **操作者确认技术恢复。** 关闭 Codex，运行 `Start-Revert.ps1`，在精确确认后应用；重开客户端只查看，不要向目标会话发新消息。核对目标消失、上一轮和更早内容保留。若需要撤销，先再次关闭客户端再确认。
-3. **独立运维会话收尾。** 正常关闭第一向导。由负责运维的 Agent 运行 `lifecycle.py readback`，保存并重新读取审计摘要，然后 `preview`。明确授权时才执行 `purge`：它直接删除受管理案例内的过程文件，**包括第一向导日志及最后一份本案还原点**，不进入回收站。第二阶段只输出到终端，Agent 根据结果在当前运维会话内用 Markdown 写结案报告。不向已修复会话补发说明。详见[后勤规范](codex-local-history-revert/references/closeout.md)。
+1. **只读定位。** 从用户点名的会话和消息出发，核实 thread ID、原始 JSONL 和完整尾轮；例如最后两行是用量与结束事件时，删两行并不能清除测试文字。
+2. **出一份本案清单，一次授权。** 展示实际范围、行号、字节/哈希、备份与演练、应用和失败撤销、重启验收与收尾。获批后按清单完成；范围漂移即停止。详见[定位与授权规范](codex-local-history-revert/references/preflight.md)。
+3. **先源文件，后投影。** 原生回退优先。离线路径先用 `rollout_tail.py` 定位和演练，再用 [`rollout_live.py`](codex-local-history-revert/references/live-source.md) 在用户授权、客户端退出后正式替换或撤销 JSONL。证实 SQLite 投影未跟进才进入窄范围恢复。
+4. **验收再收尾。** [第二阶段](codex-local-history-revert/references/closeout.md)可联合清理 JSONL 和 SQLite 案例产物。Agent 私有运维记录只保留去敏证据；明确批准前保留检查点，不向目标会话发消息。
 
 ## 隐私与边界
 

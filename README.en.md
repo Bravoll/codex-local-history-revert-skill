@@ -2,7 +2,9 @@
 
 [简体中文](README.md)
 
-A two-phase recovery and closeout workflow for **local Codex conversations on Windows**. Use it when you know the exact turn you want to remove but the client display and the local history no longer agree.
+**New here?** Start with [download, install, verify, and hand off](codex-local-history-revert/references/en/quickstart.md).
+
+Recover **local Codex conversations on Windows** from a user-selected message range. Verify the JSONL boundary first, then diagnose SQLite projection only if the client still shows stale history.
 
 ## Why I built this: Dot unexpectedly took over and polluted my local session
 
@@ -22,29 +24,31 @@ The skill first checks whether a native revert is appropriate. It offers a narro
 | A verified clean JSONL prefix conflicts with the stale last SQLite turn | Snapshot and rehearse; apply only if all safeguards pass. |
 | Later valid work exists, the boundary or path is uncertain, or the client is still writing | Stop rather than guessing, deleting a middle turn, or overwriting the database. |
 
-Currently this project targets Codex only. It is an independent tool, not an official Codex recovery utility or a general-purpose SQLite repair tool. **It does not handle project files, Git, cloud conversations, account memory, or physical erasure. It does not truncate the source JSONL or send new messages.**
+Currently this project targets Codex only. It is an independent tool, not an official Codex recovery utility or a general-purpose SQLite repair tool. **It does not handle project files, Git, cloud conversations, account memory, or physical erasure. It changes a live rollout only after scoped approval and offline validation; it does not send messages.**
 
 ## Install and run a smoke test
 
 **Requirements:** Windows, Python 3.11+ (standard library only), and Windows PowerShell 5.1+ or PowerShell 7. No pip or administrator privileges are required. The write adapter targets an observed paginated-history layout and stops on unexpected schemas or files. Synthetic tests do not establish compatibility with every live installation.
 
 1. Download or clone the repository. Locate the inner `codex-local-history-revert/` directory whose top level contains `SKILL.md`, `references/`, and `scripts/`.
-2. Copy that whole directory beneath `skills` in the verified Codex Home. Check `CODEX_HOME`; when unset, the usual location is `$HOME\.codex`. The final structure should be `<Codex Home>\skills\codex-local-history-revert\SKILL.md`. Do not overwrite an existing installation unintentionally.
+2. Follow the quick start to verify the discovery path. Copy the whole inner folder to user-scoped `$HOME\.agents\skills` or the operations repository's `.agents\skills`. Do not overwrite an existing installation.
 3. Reopen Codex and invoke `$codex-local-history-revert`. You can ask for diagnosis and a plan with no live edits first.
 4. From the skill directory, run the synthetic checks without opening a real conversation:
 
 ```powershell
 python -I -B .\scripts\selftest.py
 python -I -B .\scripts\selftest_lifecycle.py
+python -I -B .\scripts\selftest_rollout_tail.py
 ```
 
 Chinese and English guides are supplied. The interactive wizard selects prompts from the system UI language; machine-readable fields and confirmation tokens stay the same.
 
-## How to use the workflow
+## From identification to closeout
 
-1. **Identify and rehearse.** Verify the host, thread, target and retained preceding turn, history database, and mapped JSONL. Initialize a fresh maintenance case. Use `revert_guard.py inspect / snapshot / plan` to build a checkpoint and rehearse off the live files. Follow the [decision guide](codex-local-history-revert/references/en/methodology.md) and [commands and parameter guide](codex-local-history-revert/references/en/tools.md).
-2. **Have the operator confirm the repair.** Close Codex and use `Start-Revert.ps1`. Apply only after the exact confirmation. Reopen the client and inspect without sending a message: the target should be absent and prior history should remain. If recovery needs to be undone, close the client again and explicitly confirm rollback.
-3. **Close out from a separate operations conversation.** Exit the first wizard. The responsible agent runs `lifecycle.py readback`, saves and reads back the durable evidence, then runs `preview`. Only after explicit approval should it run `purge`, which directly removes the managed case, **including the first-stage audit and the last local restore point**, without using the Recycle Bin. Phase two writes results to the terminal; the agent reports closure inline in the operations conversation, never by posting to the repaired thread. See [closeout](codex-local-history-revert/references/en/closeout.md).
+1. **Identify read-only.** Start with the user's selected messages, verify the thread and source rollout, and prove the whole-turn suffix. Removing just usage and end records can leave the test message intact.
+2. **Show the case plan and request one scoped approval.** Specify actual lines and byte/hash boundary, backups, rehearsal, apply/rollback, verification and closeout. Run the approved plan through completion; stop on scope drift. See [identification and authorization](codex-local-history-revert/references/en/preflight.md).
+3. **Source first, projection second.** Prefer native revert. Use `rollout_tail.py` to inspect and stage exact copies, then [`rollout_live.py`](codex-local-history-revert/references/en/live-source.md) to apply or undo the approved rollout cut after writers exit. Invoke the narrow SQLite repair only after proving a stale projection.
+4. **Verify and close out.** [Phase two](codex-local-history-revert/references/en/closeout.md) can cover both JSONL and SQLite artifacts. Keep only redacted evidence in the responsible Agent’s private operations record; retain recovery points unless their removal is explicitly approved.
 
 ## Privacy and boundaries
 

@@ -1,6 +1,21 @@
 # Tools and Windows quick start
 
-Install the single skill folder in the verified `$CODEX_HOME\skills` (or `$HOME\.codex\skills` when unset), reopen Codex and invoke `$codex-local-history-revert`. Use Python 3.11+ standard library and Windows PowerShell 5.1+ or PowerShell 7. Prefer the verified non-system volume. No pip, admin, model invocation or network connection is required by the scripts. Normal Windows execution policy still applies.
+Follow the [installation quick start](quickstart.md), verify discovery, then invoke `$codex-local-history-revert`. Use Windows, Python 3.11+ and PowerShell 5.1+ or 7. The scripts need no admin, pip, or network; normal execution policy applies.
+
+## Preflight: locate and rehearse the rollout
+
+Follow [identification and checklist](preflight.md) to establish the three IDs and one mapped file. `inspect` is read-only; `stage` writes isolated rehearsal copies only. Set `$OUT` to a new directory under a verified maintenance parent, outside Codex roots, the project, the repository and the SQLite case. Verify writable space for both full and prefix copies.
+
+```powershell
+$R = '.\scripts\rollout_tail.py'
+python -I -B $R inspect --jsonl $JSONL --thread $THREAD --turn $TURN --keep $KEEP
+# Set SOURCE_SHA / BYTES / PREFIX_SHA from the reviewed result; OUT must not exist.
+python -I -B $R stage --jsonl $JSONL --thread $THREAD --turn $TURN --keep $KEEP --out $OUT --source-sha256 $SOURCE_SHA --keep-bytes $BYTES --prefix-sha256 $PREFIX_SHA
+```
+
+Outputs: `original.jsonl`, `rehearsal-prefix.jsonl` and `boundary.json`. Only verified copies get the final boundary record; stop on partial output and protect the copies. The helper only handles a recognized, terminal single-turn suffix with an explicit retained predecessor and target markers. Never loosen classification to force an unknown rollout through. Use a `codex-revert-…` name for `$OUT`. A successful stage writes the `source-stage.json` ownership receipt. Pass `--source-work $OUT` explicitly during phase two to include source recovery artifacts.
+
+After staging, use [live rollout application and undo](live-source.md) for the approved source replacement. The following commands are only for a verified stale SQLite projection.
 
 ## Phase one: initialize and repair
 
@@ -12,6 +27,7 @@ $L = '.\scripts\lifecycle.py'
 $CASE = 'G:\Codex-revert-cases\codex-revert-example'
 python -I -B .\scripts\selftest.py
 python -I -B .\scripts\selftest_lifecycle.py
+python -I -B .\scripts\selftest_rollout_tail.py
 python -I -B $L init-case --work $CASE
 python -I -B $G inspect --db $HISTORY --jsonl $JSONL --thread $THREAD --work $CASE
 python -I -B $G snapshot --db $HISTORY --jsonl $JSONL --thread $THREAD --work $CASE
@@ -30,7 +46,7 @@ Run in the responsible agent's terminal, outside the case directory. Choose the 
 ```powershell
 python -I -B $L readback --work $CASE --observation $OBSERVATION
 python -I -B $L preview --work $CASE --observation $OBSERVATION
-# Execute the next command only after durable archive readback and separate irreversible approval.
+# Execute only after durable archive readback and explicit approval of this exact deletion manifest.
 python -I -B $L purge --work $CASE --observation $OBSERVATION --archive-ref $ARCHIVE_REF --archive-digest $ARCHIVE_DIGEST --confirm $PREVIEW_TOKEN --remove-last-restore-point
 ```
 

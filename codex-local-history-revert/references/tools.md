@@ -2,15 +2,31 @@
 
 ## 安装与预检
 
-将本目录解压到核实过的 `$CODEX_HOME\skills\codex-local-history-revert`，若本机未设置 `CODEX_HOME`，通常为 `$HOME\.codex\skills\codex-local-history-revert`。不要用项目目录或另一台机器的盘符代替。安装仅是复制技能；不修改 Codex 配置、不运行写入。重新打开 Codex 后可输入 `$codex-local-history-revert`。Python 3.11+ 及其 SQLite 标准库，普通 PowerShell 5.1+ 或 PowerShell 7；无需 pip、管理员、网络或后台服务。若系统禁脚本，遵守本机控制，不关安全设置。
+按[首次安装指南](quickstart.md)安装并核实 Skill 可被发现，再调用 `$codex-local-history-revert`。需要 Windows、Python 3.11+ 和 PowerShell 5.1+ 或 7；脚本不需要管理员权限、pip 或网络。正常执行策略仍适用。
 
 在已解压技能目录运行（下文均从技能目录起步；在 G: 等已核实的非系统盘建立每事件工作目录；不要把快照放在 Codex home 中）：
 
 ```powershell
 python -I -B .\scripts\selftest.py
 python -I -B .\scripts\selftest_lifecycle.py
+python -I -B .\scripts\selftest_rollout_tail.py
 python -I -B .\scripts\revert_guard.py --help
 ```
+
+## 前置：定位并预演源日志
+
+先读 [定位与整案清单](preflight.md)，得到经核验的三个 ID 和一个 JSONL 路径。以下 `inspect` 只读；`stage` 只创建备份和前缀副本，不写原始 JSONL。将 `$OUT` 设为受控运维父目录下的全新子目录，位于 Codex 数据根、项目、仓库和下述 SQLite 案例目录之外。运行前核对权限和至少完整副本加前缀所需空间。
+
+```powershell
+$R = '.\scripts\rollout_tail.py'
+python -I -B $R inspect --jsonl $JSONL --thread $THREAD --turn $TURN --keep $KEEP
+# Set SOURCE_SHA / BYTES / PREFIX_SHA from the reviewed result; OUT must not exist.
+python -I -B $R stage --jsonl $JSONL --thread $THREAD --turn $TURN --keep $KEEP --out $OUT --source-sha256 $SOURCE_SHA --keep-bytes $BYTES --prefix-sha256 $PREFIX_SHA
+```
+
+输出 `original.jsonl`、`rehearsal-prefix.jsonl` 和 `boundary.json`。只有指纹一致才生成完工记录；异常时把残留副本标为未验证，不应用、不自动清理。此工具只接受带明确开始、结束与上一轮标记的一类终止尾轮；遇到无法分类的前导、其他轮或未知记录时拒绝，不放宽匹配来强行通过。将 `$OUT` 命名为 `codex-revert-…`；成功写盘后生成 `source-stage.json` 归属收据。第二阶段显式传 `--source-work $OUT` 才会处理源备份、预演和旁路文件。
+
+预演完成、用户授权且客户端退出后，执行 [JSONL 正式应用与撤销](live-source.md)，不要手工编辑文件。以下 SQLite 流程只处理已核验的旧投影。
 
 ## 读、备份与计划
 
@@ -37,7 +53,7 @@ python -I -B $GUARD plan --db $HISTORY --jsonl $JSONL --thread $THREAD --work $C
 
 ## 运行、断点、撤销
 
-先复查计划，取得针对原库、具体轮次的当前授权。用户本人在普通 PowerShell 执行：
+先复查已获整案授权的原库、具体轮次和指纹。若范围未变，不重复征求同一授权；以下向导确认仍保留。用户本人在普通 PowerShell 执行：
 
 ```powershell
 & .\scripts\Start-Revert.ps1 -CaseDir $CASE
@@ -60,4 +76,4 @@ python -I -B $LIFE purge --work $CASE --observation $OBSERVATION --archive-ref $
 
 `readback` 读取第一阶段审计并打印摘要；Agent 要将摘要写入可取回的独立运维记录并读回。`$ARCHIVE_REF` 是该已验证记录的引用（`ops-thread:<thread>/<record>` 或 `incident-record:<id>`）。`$ARCHIVE_DIGEST` 是读回阶段摘要的哈希，`$PREVIEW_TOKEN` 是本次预览提供的精确清单确认码。记录或清单变化时，工具停止。
 
-`purge` 直接删除受管理案例中的第一脚本审计、过程缓存和检查点等，不会另存第二脚本日志；完整结果和退出状态由 Agent 从终端读取。它删除最后一个本案还原点，不进入回收站，所以必须获得对该类不可恢复删除的独立授权。旧版案例不能用这个脚本直接清理。详细要求和最终聊天报告模板见 [后勤规范](closeout.md)。
+`purge` 直接删除受管理案例中的第一脚本审计、过程缓存和检查点等，不会另存第二脚本日志；完整结果和退出状态由 Agent 从终端读取。它删除最后一个本案还原点，不进入回收站，所以必须获得对该精确清单（包括最后还原点）的明确不可恢复删除授权。旧版案例不能用这个脚本直接清理。详细要求和最终聊天报告模板见 [后勤规范](closeout.md)。

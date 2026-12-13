@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.jsonl
+*.log
+*.zip
+codex-revert-*/
+.env*
+auth.json
+
+!codex-local-history-revert/
